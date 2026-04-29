@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đặt Chỗ Xe 16 Chỗ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+
+    /* Dark theme base */
+    body { background: #090909; color: #f0f0f0; }
+
+    /* Seat grid: 1-3-3-3-3 layout */
+    .seat-row { display: flex; align-items: center; gap: 6px; justify-content: center; }
+    .seat-aisle { width: 28px; flex-shrink: 0; }
+
+    /* Seat states */
+    .seat {
+      width: 48px; height: 52px;
+      border-radius: 8px;
+      border: 2px solid #2a2a2a;
+      background: #161616;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .seat:hover:not(.booked) {
+      border-color: #555;
+      background: #1f1f1f;
+      transform: translateY(-2px);
+    }
+    .seat.selected {
+      background: #1a3a1a;
+      border-color: #22c55e;
+      color: #22c55e;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
+    }
+    .seat.booked {
+      background: #1a0a0a;
+      border-color: #3a1010;
+      color: #6b2020;
+      cursor: not-allowed;
+    }
+    /* Driver seat */
+    .seat.driver { background: #0f1923; border-color: #1a3050; color: #3060a0; cursor: default; }
+
+    /* Section labels */
+    .section-label {
+      font-size: 11px; font-weight: 600; color: #444;
+      text-transform: uppercase; letter-spacing: 1.5px;
+      text-align: center; margin-bottom: 6px;
+    }
+
+    /* Card */
+    .card { background: #111111; border: 1px solid #1f1f1f; border-radius: 12px; }
+
+    /* Input */
+    .input {
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 8px;
+      color: #f0f0f0; padding: 10px 14px; font-size: 14px;
+      transition: border-color 0.15s; width: 100%;
+    }
+    .input:focus { outline: none; border-color: #3a3a3a; background: #1a1a1a; }
+    .input::placeholder { color: #444; }
+
+    /* Select */
+    .select {
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 8px;
+      color: #f0f0f0; padding: 10px 14px; font-size: 14px;
+      transition: border-color 0.15s; width: 100%;
+    }
+    .select:focus { outline: none; border-color: #3a3a3a; }
+
+    /* Button */
+    .btn-primary {
+      background: #f5f5f5; color: #090909; font-weight: 700;
+      padding: 12px 28px; border-radius: 8px;
+      transition: all 0.15s; border: none; cursor: pointer; font-size: 15px;
+    }
+    .btn-primary:hover { background: #ffffff; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: transparent; color: #888; font-weight: 500;
+      padding: 8px 16px; border-radius: 6px;
+      border: 1px solid #2a2a2a; cursor: pointer; font-size: 13px;
+    }
+    .btn-secondary:hover { border-color: #444; color: #bbb; }
+
+    /* Success screen */
+    .success-checkmark {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: #0f2a14; border: 2px solid #22c55e;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+
+    /* Schedule card selection */
+    .schedule-card {
+      background: #111; border: 1px solid #222; border-radius: 10px;
+      padding: 16px; cursor: pointer; transition: all 0.15s;
+    }
+    .schedule-card:hover { border-color: #3a3a3a; }
+    .schedule-card.selected { border-color: #22c55e; background: #0f1f0f; }
+
+    /* QR modal */
+    #success-modal .modal-body {
+      background: #111; border: 1px solid #222; border-radius: 16px;
+      max-width: 420px; margin: 40px auto; padding: 0;
+      overflow: hidden;
+    }
+
+    /* Animations */
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.3s ease forwards; }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+    .animate-pulse { animation: pulse 1.5s ease infinite; }
+
+    /* Responsive seat */
+    @media (max-width: 640px) {
+      .seat { width: 38px; height: 42px; font-size: 11px; }
+      .seat-aisle { width: 16px; }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ============ STEP 1: SELECT TRIP ============ -->
+  <div id="step-schedule" class="max-w-2xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center gap-2 mb-4">
+        <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg>
+        <h1 class="text-2xl font-bold tracking-tight">Đặt Chỗ Xe 16 Chỗ</h1>
+      </div>
+      <p class="text-gray-500 text-sm">Chọn chuyến xe phù hợp với lộ trình của bạn</p>
+    </div>
+
+    <!-- Date Filter -->
+    <div class="mb-6">
+      <label class="block text-xs text-gray-500 uppercase tracking-wider mb-2 font-medium">Chọn ngày</label>
+      <input type="date" id="filter-date" class="input max-w-xs">
+    </div>
+
+    <!-- Schedule List -->
+    <div id="schedule-list" class="space-y-3">
+      <div class="text-center py-12 text-gray-600 animate-pulse">Đang tải danh sách chuyến xe...</div>
+    </div>
+  </div>
+
+  <!-- ============ STEP 2: SELECT SEAT ============ -->
+  <div id="step-seat" class="max-w-2xl mx-auto px-4 py-8 hidden">
+    <button onclick="showStep('schedule')" class="btn-secondary mb-6 flex items-center gap-2">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+      Quay lại
+    </button>
+
+    <!-- Trip Summary -->
+    <div class="card p-4 mb-6 flex items-center justify-between flex-wrap gap-4">
+      <div>
+        <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Chuyến xe</p>
+        <p class="text-white font-semibold" id="selected-route"></p>
+        <p class="text-gray-400 text-sm" id="selected-datetime"></p>
+      </div>
+      <div class="text-right">
+        <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Biển số</p>
+        <p class="text-white font-mono font-semibold" id="selected-plate"></p>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="flex items-center gap-6 mb-6 text-xs text-gray-500">
+      <span class="flex items-center gap-2">
+        <span class="w-4 h-4 rounded bg-[#161616] border-2 border-[#2a2a2a]"></span> Trống
+      </span>
+      <span class="flex items-center gap-2">
+        <span class="w-4 h-4 rounded bg-[#1a3a1a] border-2 border-[#22c55e]"></span> Đã chọn
+      </span>
+      <span class="flex items-center gap-2">
+        <span class="w-4 h-4 rounded bg-[#1a0a0a] border-2 border-[#3a1010] text-[#3a1010]">✕</span> Đã đặt
+      </span>
+    </div>
+
+    <!-- Seat Layout -->
+    <div class="card p-4 mb-6">
+      <div id="seat-layout" class="space-y-3"></div>
+    </div>
+
+    <!-- Selected Seat Info -->
+    <div id="selected-seat-info" class="hidden card p-4 mb-6 border-[#22c55e]">
+      <p class="text-xs text-gray-500 uppercase tracking-wider mb-1">Ghế đã chọn</p>
+      <p class="text-2xl font-bold text-[#22c55e]" id="selected-seat-number"></p>
+    </div>
+
+    <!-- Continue Button -->
+    <button id="btn-continue-seat" onclick="showStep('form')" class="btn-primary w-full" disabled>
+      Tiếp tục — Điền thông tin
+    </button>
+  </div>
+
+  <!-- ============ STEP 3: PASSENGER FORM ============ -->
+  <div id="step-form" class="max-w-lg mx-auto px-4 py-8 hidden">
+    <button onclick="showStep('seat')" class="btn-secondary mb-6 flex items-center gap-2">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+      Quay lại
+    </button>
+
+    <!-- Summary -->
+    <div class="card p-4 mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-gray-400 text-xs uppercase tracking-wider">Chuyến & Ghế</p>
+          <p class="text-white font-semibold" id="form-summary-route"></p>
+          <p class="text-[#22c55e] font-bold" id="form-summary-seat"></p>
+        </div>
+        <div class="text-right">
+          <p class="text-2xl font-bold text-[#22c55e]" id="form-summary-price"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Passenger Form -->
+    <form id="booking-form" class="space-y-4">
+      <div>
+        <label class="block text-xs text-gray-500 uppercase tracking-wider mb-2 font-medium">Họ tên <span class="text-red-400">*</span></label>
+        <input type="text" id="passengerName" class="input" placeholder="VD: Nguyễn Văn An" required>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 uppercase tracking-wider mb-2 font-medium">Số điện thoại <span class="text-red-400">*</span></label>
+        <input type="tel" id="phone" class="input" placeholder="VD: 0901 234 567" required>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 uppercase tracking-wider mb-2 font-medium">Email <span class="text-red-400">*</span></label>
+        <input type="email" id="email" class="input" placeholder="VD: an@email.com" required>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 uppercase tracking-wider mb-2 font-medium">Điểm đón <span class="text-red-400">*</span></label>
+        <input type="text" id="pickupPoint" class="input" placeholder="VD: Bến xe Miền Đông" required>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 uppercase tracking-wider mb-2 font-medium">Điểm trả <span class="text-red-400">*</span></label>
+        <input type="text" id="dropoffPoint" class="input" placeholder="VD: Bãi biển Vũng Tàu" required>
+      </div>
+
+      <!-- Error display -->
+      <div id="form-errors" class="hidden bg-red-900/20 border border-red-800/50 rounded-lg p-3 text-red-400 text-sm"></div>
+
+      <button type="submit" id="btn-submit" class="btn-primary w-full mt-2">
+        Xác nhận đặt chỗ
+      </button>
+    </form>
+  </div>
+
+  <!-- ============ SUCCESS MODAL ============ -->
+  <div id="success-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(0,0,0,0.85);">
+    <div class="modal-body w-full max-w-md fade-in text-center">
+      <!-- Header -->
+      <div class="p-8 pb-6">
+        <div class="success-checkmark mb-4">
+          <svg class="w-10 h-10 text-[#22c55e]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+        </div>
+        <h2 class="text-xl font-bold text-white mb-1">Đặt chỗ thành công!</h2>
+        <p class="text-gray-500 text-sm">Mã xác nhận đã được gửi đến email của bạn.</p>
+      </div>
+
+      <!-- Booking Details -->
+      <div class="px-6 pb-6 space-y-3">
+        <div class="bg-[#0f0f0f] rounded-lg p-4">
+          <p class="text-xs text-gray-500 uppercase tracking-wider mb-2">Mã đặt chỗ</p>
+          <p class="text-2xl font-bold text-white tracking-wider" id="sm-booking-id"></p>
+          <p class="text-xs text-gray-600 mt-1" id="sm-confirm-code"></p>
+        </div>
+        <div class="bg-[#0f0f0f] rounded-lg p-4">
+          <p class="text-xs text-gray-500 uppercase tracking-wider mb-2">Ghế của bạn</p>
+          <p class="text-2xl font-bold text-[#22c55e]" id="sm-seat"></p>
+        </div>
+        <div class="bg-[#0f0f0f] rounded-lg p-4">
+          <p class="text-xs text-gray-500 uppercase tracking-wider mb-2">Mã QR</p>
+          <img id="sm-qr" class="w-36 h-36 mx-auto rounded-lg border border-[#2a2a2a]" src="" alt="QR Code">
+        </div>
+      </div>
+
+      <div class="px-6 pb-8">
+        <button onclick="closeModal()" class="btn-primary w-full">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ======================
+    //  STATE
+    // ======================
+    let schedules = [];
+    let selectedSchedule = null;
+    let selectedSeat = null;
+    let seatsData = [];
+
+    // ======================
+    //  API CALLS
+    // ======================
+    const BASE_URL = '';
+
+    async function api(action, params = {}) {
+      const url = new URL(BASE_URL + '?', window.location.origin + '/exec');
+      url.searchParams.set('action', action);
+      Object.entries(params).forEach(([k, v]) => v != null && url.searchParams.set(k, v));
+
+      // Try GET first, fall back to POST for writes
+      try {
+        const resp = await fetch(url.toString());
+        return await resp.json();
+      } catch {
+        const postResp = await fetch(BASE_URL.replace('exec', 'exec'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, data: params }),
+        });
+        return await postResp.json();
+      }
+    }
+
+    // ======================
+    //  INIT
+    // ======================
+    document.addEventListener('DOMContentLoaded', () => {
+      // Set default date to today
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('filter-date').value = today;
+      loadSchedules(today);
+
+      document.getElementById('filter-date').addEventListener('change', (e) => {
+        loadSchedules(e.target.value);
+      });
+    });
+
+    // ======================
+    //  LOAD SCHEDULES
+    // ======================
+    async function loadSchedules(date) {
+      const container = document.getElementById('schedule-list');
+      container.innerHTML = '<div class="text-center py-12 text-gray-600 animate-pulse">Đang tải...</div>';
+
+      const result = date
+        ? await api('getSchedules', { date })
+        : await api('getSchedules');
+
+      if (!result.success || !result.schedules.length) {
+        container.innerHTML = '<div class="text-center py-12 text-gray-600">Không có chuyến xe nào cho ngày này.</div>';
+        return;
+      }
+
+      schedules = result.schedules;
+      container.innerHTML = schedules.map(sc => `
+        <div class="schedule-card" onclick="selectSchedule('${sc.ID}')" id="sc-${sc.ID}">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-white font-semibold text-sm mb-1">${escHtml(sc.RouteName)}</p>
+              <p class="text-gray-400 text-xs">
+                🕐 ${sc.DepartureTime} &nbsp;|&nbsp; 🚍 ${escHtml(sc.PlateNumber)}
+              </p>
+            </div>
+            <div class="text-right">
+              <p class="text-[#22c55e] font-bold text-lg">${formatCurrency(sc.Price)}</p>
+              <p class="text-gray-600 text-xs">còn trống</p>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ======================
+    //  SELECT SCHEDULE
+    // ======================
+    async function selectSchedule(scheduleId) {
+      // Highlight selected
+      document.querySelectorAll('.schedule-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById('sc-' + scheduleId).classList.add('selected');
+
+      selectedSchedule = schedules.find(s => s.ID === scheduleId);
+      selectedSeat = null;
+
+      // Load seats
+      const result = await api('getScheduleSeats', { scheduleId });
+      if (!result.success) { alert(result.error); return; }
+
+      seatsData = result.seats;
+      renderSeatLayout(result.seats);
+
+      // Update trip summary
+      document.getElementById('selected-route').textContent = selectedSchedule.RouteName;
+      document.getElementById('selected-datetime').textContent =
+        `${selectedSchedule.DepartureDate} lúc ${selectedSchedule.DepartureTime}`;
+      document.getElementById('selected-plate').textContent = selectedSchedule.PlateNumber;
+
+      showStep('seat');
+    }
+
+    // ======================
+    //  SEAT LAYOUT (1-3-3-3-3)
+    // ======================
+    function renderSeatLayout(seats) {
+      const container = document.getElementById('seat-layout');
+      // Layout: [driver] [aisle] [seat1-seat3] [aisle] [seat4-seat6] [aisle] [seat7-seat9] [aisle] [seat10-seat12]
+      // Rows:
+      // Row 1: driver(A) + 1,2,3
+      // Row 2: aisle + 4,5,6
+      // Row 3: aisle + 7,8,9
+      // Row 4: aisle + 10,11,12
+      // Row 5: aisle + 13,14,15 + 16
+
+      const rows = [
+        { label: 'Tầng dưới', seats: [
+          { type: 'driver' }, // driver seat
+          null, // gap in grid
+          1, 2, 3,
+          null, // aisle
+          4, 5, 6,
+          null,
+          7, 8, 9,
+          null,
+          10, 11, 12,
+        ]},
+        { label: 'Tầng trên', seats: [
+          null,
+          null,
+          13, 14, 15,
+          null,
+          null, null, null, // aisle space
+          null,
+          null, null, null,
+          null,
+          16,
+        ]},
+      ];
+
+      let html = '';
+      rows.forEach(row => {
+        html += `<div class="mb-4">`;
+        html += `<div class="section-label">${row.label}</div>`;
+        html += `<div class="seat-row flex-wrap gap-y-3">`;
+
+        row.seats.forEach(item => {
+          if (item === null) {
+            html += `<div class="seat-aisle"></div>`;
+          } else if (item === 'driver') {
+            html += `<div class="seat driver" title="Tài xế">👤</div>`;
+          } else {
+            const seatInfo = seats.find(s => s.seatNumber === item);
+            const isBooked = seatInfo && seatInfo.status === 'BOOKED';
+            const isSelected = seatInfo && seatInfo.seatNumber === selectedSeat;
+            const cls = isBooked ? 'booked' : (isSelected ? 'selected' : '');
+            const onclick = isBooked ? '' : `onclick="selectSeat(${item})"`;
+            html += `<div class="seat ${cls}" ${onclick} title="Ghế ${item}${isBooked ? ' (Đã đặt)' : ''}">${item}</div>`;
+          }
+        });
+
+        html += `</div></div>`;
+      });
+
+      container.innerHTML = html;
+    }
+
+    // ======================
+    //  SELECT SEAT
+    // ======================
+    function selectSeat(num) {
+      selectedSeat = num;
+      renderSeatLayout(seatsData);
+
+      document.getElementById('selected-seat-info').classList.remove('hidden');
+      document.getElementById('selected-seat-number').textContent = 'Ghế số ' + num;
+      document.getElementById('btn-continue-seat').disabled = false;
+    }
+
+    // ======================
+    //  SUBMIT FORM
+    // ======================
+    document.getElementById('booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-submit');
+      const errBox = document.getElementById('form-errors');
+
+      btn.disabled = true;
+      btn.textContent = 'Đang xử lý...';
+      errBox.classList.add('hidden');
+
+      const data = {
+        scheduleId: selectedSchedule.ID,
+        seatNumber: selectedSeat,
+        passengerName: document.getElementById('passengerName').value,
+        phone: document.getElementById('phone').value,
+        email: document.getElementById('email').value,
+        pickupPoint: document.getElementById('pickupPoint').value,
+        dropoffPoint: document.getElementById('dropoffPoint').value,
+      };
+
+      const result = await fetch('', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'saveBooking', data }),
+      }).then(r => r.json());
+
+      if (result.success) {
+        // Update form summary
+        document.getElementById('form-summary-route').textContent = selectedSchedule.RouteName;
+        document.getElementById('form-summary-seat').textContent = 'Ghế ' + selectedSeat;
+        document.getElementById('form-summary-price').textContent = formatCurrency(selectedSchedule.Price);
+
+        // Show success modal
+        document.getElementById('sm-booking-id').textContent = result.booking.bookingId;
+        document.getElementById('sm-confirm-code').textContent = 'Mã xác nhận: ' + result.booking.confirmCode;
+        document.getElementById('sm-seat').textContent = 'Số ' + result.booking.seatNumber;
+
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(result.booking.bookingId)}&format=png&margin=10`;
+        document.getElementById('sm-qr').src = qrUrl;
+
+        document.getElementById('success-modal').classList.remove('hidden');
+        document.getElementById('success-modal').classList.add('flex');
+      } else {
+        if (result.errors) {
+          errBox.innerHTML = result.errors.map(e => '• ' + e).join('<br>');
+        } else {
+          errBox.textContent = result.error || 'Đã xảy ra lỗi. Vui lòng thử lại.';
+        }
+        errBox.classList.remove('hidden');
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Xác nhận đặt chỗ';
+    });
+
+    // ======================
+    //  STEP NAVIGATION
+    // ======================
+    function showStep(step) {
+      ['schedule', 'seat', 'form'].forEach(s => {
+        document.getElementById('step-' + s).classList.add('hidden');
+      });
+      document.getElementById('step-' + step).classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function closeModal() {
+      document.getElementById('success-modal').classList.add('hidden');
+      document.getElementById('success-modal').classList.remove('flex');
+      // Reset to schedule selection
+      showStep('schedule');
+      loadSchedules(document.getElementById('filter-date').value);
+    }
+
+    // ======================
+    //  HELPERS
+    // ======================
+    function escHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function formatCurrency(amount) {
+      return Number(amount).toLocaleString('vi-VN') + ' ₫';
+    }
+  </script>
+</body>
+</html>

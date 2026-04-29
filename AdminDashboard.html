@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — Van Tour</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #090909; color: #f0f0f0; }
+
+    /* Cards */
+    .card { background: #111111; border: 1px solid #1a1a1a; border-radius: 12px; }
+
+    /* Inputs */
+    .input {
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 8px;
+      color: #f0f0f0; padding: 9px 13px; font-size: 14px; width: 100%;
+      transition: border-color 0.15s;
+    }
+    .input:focus { outline: none; border-color: #3a3a3a; background: #1a1a1a; }
+    .input::placeholder { color: #444; }
+
+    .select {
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 8px;
+      color: #f0f0f0; padding: 9px 13px; font-size: 14px; width: 100%;
+    }
+    .select:focus { outline: none; border-color: #3a3a3a; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 7px; font-size: 13px;
+      font-weight: 500; cursor: pointer; border: none; transition: all 0.15s;
+    }
+    .btn-primary { background: #f0f0f0; color: #090909; font-weight: 600; }
+    .btn-primary:hover { background: #fff; }
+    .btn-danger { background: #3a1010; color: #f87171; border: 1px solid #5a2020; }
+    .btn-danger:hover { background: #4a1515; }
+    .btn-success { background: #0f2a14; color: #4ade80; border: 1px solid #1a4030; }
+    .btn-success:hover { background: #143520; }
+    .btn-ghost { background: transparent; color: #666; border: 1px solid #2a2a2a; }
+    .btn-ghost:hover { border-color: #444; color: #aaa; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Table */
+    .table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .table th {
+      text-align: left; padding: 10px 14px;
+      color: #555; font-weight: 600; font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      border-bottom: 1px solid #1f1f1f;
+    }
+    .table td { padding: 12px 14px; border-bottom: 1px solid #161616; vertical-align: middle; }
+    .table tr:hover td { background: #141414; }
+    .table .truncate { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Status badges */
+    .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .badge-confirmed { background: #0f2a14; color: #4ade80; border: 1px solid #1a4030; }
+    .badge-cancelled { background: #2a0a0a; color: #f87171; border: 1px solid #4a1515; }
+    .badge-completed { background: #1a1a1a; color: #888; border: 1px solid #333; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(0,0,0,0.85); display: flex;
+      align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-box {
+      background: #111; border: 1px solid #222; border-radius: 14px;
+      width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+    }
+    .modal-header { padding: 20px 24px; border-bottom: 1px solid #1a1a1a; display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 24px; }
+    .modal-footer { padding: 16px 24px; border-top: 1px solid #1a1a1a; display: flex; gap: 10px; justify-content: flex-end; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 100;
+      background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px;
+      padding: 12px 20px; font-size: 14px; max-width: 360px;
+      transition: opacity 0.3s;
+    }
+    .toast.success { border-color: #1a4030; color: #4ade80; }
+    .toast.error { border-color: #4a1515; color: #f87171; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+
+    /* Stat cards */
+    .stat-value { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+
+    /* Fade in */
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.25s ease forwards; }
+
+    /* Tab */
+    .tab-btn {
+      padding: 8px 20px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      color: #555; cursor: pointer; border: none; background: transparent; transition: all 0.15s;
+    }
+    .tab-btn:hover { color: #888; background: #141414; }
+    .tab-btn.active { background: #1a1a1a; color: #f0f0f0; border: 1px solid #2a2a2a; }
+  </style>
+</head>
+<body>
+
+  <!-- ============ LOGIN SCREEN ============ -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm fade-in">
+      <div class="text-center mb-8">
+        <div class="w-12 h-12 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] flex items-center justify-center mx-auto mb-4">
+          <span class="text-xl">🚐</span>
+        </div>
+        <h1 class="text-xl font-bold">Admin Dashboard</h1>
+        <p class="text-gray-500 text-sm mt-1">Van Tour Booking System</p>
+      </div>
+      <div class="card p-6">
+        <div class="mb-4">
+          <label class="block text-xs text-gray-500 uppercase tracking-wider mb-2">Email quản trị</label>
+          <input type="email" id="login-email" class="input" placeholder="admin@email.com">
+        </div>
+        <button onclick="adminLogin()" class="btn btn-primary w-full justify-center mt-2">
+          Đăng nhập
+        </button>
+        <p id="login-error" class="text-red-400 text-sm mt-3 text-center hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MAIN DASHBOARD ============ -->
+  <div id="dashboard" class="hidden">
+
+    <!-- Top Bar -->
+    <div class="border-b border-[#1a1a1a] px-6 py-4 flex items-center justify-between sticky top-0 bg-[#090909] z-40">
+      <div class="flex items-center gap-3">
+        <span class="text-lg">🚐</span>
+        <span class="font-semibold text-sm">Van Tour Admin</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span class="text-gray-500 text-xs" id="admin-email-display"></span>
+        <button onclick="adminLogout()" class="btn btn-ghost text-xs">Đăng xuất</button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="border-b border-[#1a1a1a] px-6 py-3 flex gap-2">
+      <button class="tab-btn active" onclick="switchTab('bookings')" id="tab-bookings">📋 Đặt chỗ</button>
+      <button class="tab-btn" onclick="switchTab('schedules')" id="tab-schedules">🚌 Chuyến xe</button>
+      <button class="tab-btn" onclick="switchTab('overview')" id="tab-overview">📊 Tổng quan</button>
+    </div>
+
+    <!-- ========== TAB: BOOKINGS ========== -->
+    <div id="tab-content-bookings" class="p-6">
+      <!-- Filters -->
+      <div class="flex flex-wrap gap-3 mb-5">
+        <input type="date" id="filter-bk-date" class="input w-auto text-sm">
+        <input type="text" id="filter-bk-phone" class="input w-auto text-sm" placeholder="Lọc theo SĐT...">
+        <select id="filter-bk-status" class="select w-auto text-sm">
+          <option value="">Tất cả trạng thái</option>
+          <option value="CONFIRMED">Đã xác nhận</option>
+          <option value="CANCELLED">Đã hủy</option>
+          <option value="COMPLETED">Hoàn thành</option>
+        </select>
+        <button onclick="loadBookings()" class="btn btn-ghost text-sm">🔍 Lọc</button>
+        <button onclick="resetBookingFilters()" class="btn btn-ghost text-sm">Reset</button>
+      </div>
+
+      <!-- Table -->
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="table" id="bookings-table">
+            <thead>
+              <tr>
+                <th>Mã đặt</th>
+                <th>Khách hàng</th>
+                <th>Liên hệ</th>
+                <th>Chuyến</th>
+                <th>Ghế</th>
+                <th>Đón/Trả</th>
+                <th>Trạng thái</th>
+                <th>Hành động</th>
+              </tr>
+            </thead>
+            <tbody id="bookings-tbody">
+              <tr><td colspan="8" class="text-center py-12 text-gray-600">Đang tải...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- Pagination -->
+        <div class="px-4 py-3 border-t border-[#1a1a1a] flex items-center justify-between">
+          <p class="text-gray-600 text-xs" id="bookings-count"></p>
+          <div class="flex gap-2" id="bookings-pagination"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== TAB: SCHEDULES ========== -->
+    <div id="tab-content-schedules" class="p-6 hidden">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-semibold">Quản lý Chuyến xe</h2>
+        <button onclick="openScheduleModal()" class="btn btn-primary text-sm">+ Thêm chuyến</button>
+      </div>
+
+      <!-- Schedule Filters -->
+      <div class="flex flex-wrap gap-3 mb-5">
+        <input type="date" id="filter-sc-date" class="input w-auto text-sm">
+        <input type="text" id="filter-sc-search" class="input w-auto text-sm" placeholder="Tìm tuyến, biển số...">
+        <button onclick="loadSchedulesAdmin()" class="btn btn-ghost text-sm">🔍 Lọc</button>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="table" id="schedules-table">
+            <thead>
+              <tr>
+                <th>Mã</th>
+                <th>Tuyến đường</th>
+                <th>Ngày/Giờ</th>
+                <th>Xe</th>
+                <th>Tài xế</th>
+                <th>Giá</th>
+                <th>Trạng thái</th>
+                <th>Hành động</th>
+              </tr>
+            </thead>
+            <tbody id="schedules-tbody">
+              <tr><td colspan="8" class="text-center py-12 text-gray-600">Đang tải...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== TAB: OVERVIEW ========== -->
+    <div id="tab-content-overview" class="p-6 hidden">
+      <h2 class="text-lg font-semibold mb-5">Tổng quan hệ thống</h2>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
+        <div class="card p-5">
+          <p class="text-gray-500 text-xs uppercase tracking-wider mb-2">Tổng đặt chỗ</p>
+          <p class="stat-value text-white" id="stat-total"></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-gray-500 text-xs uppercase tracking-wider mb-2">Đã xác nhận</p>
+          <p class="stat-value text-[#4ade80]" id="stat-confirmed"></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-gray-500 text-xs uppercase tracking-wider mb-2">Đã hủy</p>
+          <p class="stat-value text-[#f87171]" id="stat-cancelled"></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-gray-500 text-xs uppercase tracking-wider mb-2">Hoàn thành</p>
+          <p class="stat-value text-gray-400" id="stat-completed"></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-gray-500 text-xs uppercase tracking-wider mb-2">Chuyến xe</p>
+          <p class="stat-value text-white" id="stat-schedules"></p>
+        </div>
+        <div class="card p-5">
+          <p class="text-gray-500 text-xs uppercase tracking-wider mb-2">Tổng doanh thu</p>
+          <p class="stat-value text-[#4ade80]" id="stat-revenue"></p>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /dashboard -->
+
+  <!-- ============ MODAL: EDIT BOOKING ============ -->
+  <div id="modal-booking" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="font-semibold text-sm">Chỉnh sửa đặt chỗ</h3>
+        <button onclick="closeModal('booking')" class="text-gray-500 hover:text-gray-300 text-lg">×</button>
+      </div>
+      <div class="modal-body space-y-3">
+        <input type="hidden" id="edit-bk-id">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Họ tên</label>
+            <input type="text" id="edit-bk-name" class="input">
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">SĐT</label>
+            <input type="text" id="edit-bk-phone" class="input">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Email</label>
+          <input type="email" id="edit-bk-email" class="input">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Điểm đón</label>
+            <input type="text" id="edit-bk-pickup" class="input">
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Điểm trả</label>
+            <input type="text" id="edit-bk-dropoff" class="input">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Trạng thái</label>
+          <select id="edit-bk-status" class="select">
+            <option value="CONFIRMED">Đã xác nhận</option>
+            <option value="COMPLETED">Hoàn thành</option>
+            <option value="CANCELLED">Đã hủy</option>
+          </select>
+        </div>
+        <div id="edit-bk-error" class="text-red-400 text-sm hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeModal('booking')" class="btn btn-ghost">Đóng</button>
+        <button onclick="saveBookingEdit()" class="btn btn-primary">Lưu thay đổi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: SCHEDULE ============ -->
+  <div id="modal-schedule" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="font-semibold text-sm" id="modal-sc-title">Thêm Chuyến xe</h3>
+        <button onclick="closeModal('schedule')" class="text-gray-500 hover:text-gray-300 text-lg">×</button>
+      </div>
+      <div class="modal-body space-y-3">
+        <input type="hidden" id="edit-sc-id">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Ngày khởi hành <span class="text-red-400">*</span></label>
+            <input type="date" id="edit-sc-date" class="input" required>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Giờ khởi hành <span class="text-red-400">*</span></label>
+            <input type="time" id="edit-sc-time" class="input" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Tuyến đường <span class="text-red-400">*</span></label>
+          <input type="text" id="edit-sc-route" class="input" placeholder="VD: Sài Gòn → Vũng Tàu">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Biển số xe <span class="text-red-400">*</span></label>
+            <input type="text" id="edit-sc-plate" class="input" placeholder="VD: 43A-123.45">
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Giá vé (VNĐ) <span class="text-red-400">*</span></label>
+            <input type="number" id="edit-sc-price" class="input" placeholder="250000" min="0">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Tên tài xế</label>
+            <input type="text" id="edit-sc-driver" class="input">
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">SĐT tài xế</label>
+            <input type="text" id="edit-sc-driverphone" class="input">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Trạng thái</label>
+          <select id="edit-sc-status" class="select">
+            <option value="ACTIVE">Hoạt động</option>
+            <option value="CANCELLED">Hủy chuyến</option>
+          </select>
+        </div>
+        <div id="edit-sc-error" class="text-red-400 text-sm hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeModal('schedule')" class="btn btn-ghost">Đóng</button>
+        <button onclick="saveSchedule()" class="btn btn-primary" id="btn-save-schedule">Lưu chuyến</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TOAST ============ -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // ======================
+    //  STATE
+    // ======================
+    let adminToken = localStorage.getItem('vt_admin_token') || null;
+    let adminEmail = localStorage.getItem('vt_admin_email') || null;
+    let currentTab = 'bookings';
+    let bookingPage = 1;
+    const PAGE_SIZE = 20;
+
+    // ======================
+    //  INIT
+    // ======================
+    document.addEventListener('DOMContentLoaded', () => {
+      if (adminToken && adminEmail) {
+        showDashboard();
+      } else {
+        showLogin();
+      }
+    });
+
+    // ======================
+    //  AUTH
+    // ======================
+    function showLogin() {
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('dashboard').classList.add('hidden');
+    }
+
+    function showDashboard() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      document.getElementById('admin-email-display').textContent = adminEmail;
+      switchTab('bookings');
+      loadStats();
+    }
+
+    async function adminLogin() {
+      const email = document.getElementById('login-email').value.trim();
+      const errEl = document.getElementById('login-error');
+      errEl.classList.add('hidden');
+
+      if (!email) { errEl.textContent = 'Vui lòng nhập email.'; errEl.classList.remove('hidden'); return; }
+
+      const result = await postApi('adminLogin', { email });
+      if (!result.success) {
+        errEl.textContent = result.error || 'Đăng nhập thất bại.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      adminToken = result.token;
+      adminEmail = email;
+      localStorage.setItem('vt_admin_token', adminToken);
+      localStorage.setItem('vt_admin_email', email);
+      showDashboard();
+    }
+
+    function adminLogout() {
+      adminToken = null;
+      adminEmail = null;
+      localStorage.removeItem('vt_admin_token');
+      localStorage.removeItem('vt_admin_email');
+      showLogin();
+    }
+
+    // ======================
+    //  API
+    // ======================
+    async function getApi(action, params = {}) {
+      const url = new URL(location.href.split('?')[0] + '?action=' + action);
+      Object.entries(params).forEach(([k, v]) => v != null && url.searchParams.set(k, v));
+      return fetch(url.toString()).then(r => r.json());
+    }
+
+    async function postApi(action, data) {
+      return fetch(location.href.split('?')[0], {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, data, token: adminToken }),
+      }).then(r => r.json());
+    }
+
+    // ======================
+    //  TABS
+    // ======================
+    function switchTab(tab) {
+      currentTab = tab;
+      ['bookings', 'schedules', 'overview'].forEach(t => {
+        document.getElementById('tab-content-' + t).classList.add('hidden');
+        document.getElementById('tab-' + t).classList.remove('active');
+      });
+      document.getElementById('tab-content-' + tab).classList.remove('hidden');
+      document.getElementById('tab-' + tab).classList.add('active');
+
+      if (tab === 'bookings') loadBookings();
+      else if (tab === 'schedules') loadSchedulesAdmin();
+      else if (tab === 'overview') loadStats();
+    }
+
+    // ======================
+    //  BOOKINGS
+    // ======================
+    async function loadBookings() {
+      const tbody = document.getElementById('bookings-tbody');
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-12 text-gray-600 animate-pulse">Đang tải...</td></tr>';
+
+      const date = document.getElementById('filter-bk-date').value;
+      const phone = document.getElementById('filter-bk-phone').value.trim();
+      const status = document.getElementById('filter-bk-status').value;
+
+      const result = await getApi('getAdminBookings', {
+        date: date || null,
+        phone: phone || null,
+        status: status || null,
+        token: adminToken,
+      });
+
+      if (!result.success) { tbody.innerHTML = '<tr><td colspan="8" class="text-center py-12 text-red-500">Lỗi tải dữ liệu.</td></tr>'; return; }
+
+      const bookings = result.bookings;
+      document.getElementById('bookings-count').textContent = `${bookings.length} đặt chỗ`;
+
+      if (!bookings.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-12 text-gray-600">Không có đặt chỗ nào.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = bookings.map(b => {
+        const statusMap = {
+          CONFIRMED: { cls: 'badge-confirmed', text: 'Đã xác nhận' },
+          CANCELLED: { cls: 'badge-cancelled', text: 'Đã hủy' },
+          COMPLETED: { cls: 'badge-completed', text: 'Hoàn thành' },
+        };
+        const st = statusMap[b.Status] || { cls: 'badge-completed', text: b.Status };
+        return `
+          <tr class="fade-in">
+            <td><span class="font-mono text-xs text-gray-300">${escHtml(b.ID)}</span></td>
+            <td><span class="text-white">${escHtml(b.PassengerName)}</span></td>
+            <td>
+              <div class="text-xs text-gray-400">${escHtml(b.Phone)}</div>
+              <div class="text-xs text-gray-600 truncate max-w-[120px]">${escHtml(b.Email)}</div>
+            </td>
+            <td>
+              <div class="text-xs text-white">${escHtml(b.routeName)}</div>
+              <div class="text-xs text-gray-500">${escHtml(b.departureDate)} ${escHtml(b.departureTime)}</div>
+            </td>
+            <td><span class="font-bold text-[#fbbf24]">Số ${b.SeatNumber}</span></td>
+            <td>
+              <div class="text-xs text-gray-400 truncate max-w-[100px]" title="${escHtml(b.PickupPoint)}">${escHtml(b.PickupPoint)}</div>
+              <div class="text-xs text-gray-600 truncate max-w-[100px]" title="${escHtml(b.DropoffPoint)}">→ ${escHtml(b.DropoffPoint)}</div>
+            </td>
+            <td><span class="badge ${st.cls}">${st.text}</span></td>
+            <td>
+              <div class="flex gap-1 flex-wrap">
+                <button onclick="openEditBooking('${b.ID}')" class="btn btn-ghost text-xs py-1 px-2">Sửa</button>
+                ${b.Status === 'CONFIRMED' ? `<button onclick="cancelBookingConfirm('${b.ID}')" class="btn btn-danger text-xs py-1 px-2">Hủy</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function resetBookingFilters() {
+      document.getElementById('filter-bk-date').value = '';
+      document.getElementById('filter-bk-phone').value = '';
+      document.getElementById('filter-bk-status').value = '';
+      loadBookings();
+    }
+
+    // ======================
+    //  EDIT BOOKING
+    // ======================
+    async function openEditBooking(id) {
+      document.getElementById('edit-bk-id').value = id;
+      document.getElementById('edit-bk-error').classList.add('hidden');
+
+      const bookings = await getApi('getAdminBookings', { token: adminToken });
+      const b = bookings.bookings.find(bk => bk.ID === id);
+      if (!b) { toast('Không tìm thấy đặt chỗ.', 'error'); return; }
+
+      document.getElementById('edit-bk-name').value = b.PassengerName;
+      document.getElementById('edit-bk-phone').value = b.Phone;
+      document.getElementById('edit-bk-email').value = b.Email;
+      document.getElementById('edit-bk-pickup').value = b.PickupPoint;
+      document.getElementById('edit-bk-dropoff').value = b.DropoffPoint;
+      document.getElementById('edit-bk-status').value = b.Status;
+
+      openModal('booking');
+    }
+
+    async function saveBookingEdit() {
+      const id = document.getElementById('edit-bk-id').value;
+      const updates = {
+        PassengerName: document.getElementById('edit-bk-name').value,
+        Phone: document.getElementById('edit-bk-phone').value,
+        Email: document.getElementById('edit-bk-email').value,
+        PickupPoint: document.getElementById('edit-bk-pickup').value,
+        DropoffPoint: document.getElementById('edit-bk-dropoff').value,
+      };
+      const status = document.getElementById('edit-bk-status').value;
+
+      // If status changed to CANCELLED, need special handling
+      if (status === 'CANCELLED') {
+        const result = await postApi('cancelBooking', { bookingId: id });
+        if (!result.success) {
+          document.getElementById('edit-bk-error').textContent = result.error;
+          document.getElementById('edit-bk-error').classList.remove('hidden');
+          return;
+        }
+      } else {
+        const result = await postApi('updateBooking', { bookingId: id, updates });
+        if (!result.success) {
+          document.getElementById('edit-bk-error').textContent = result.error;
+          document.getElementById('edit-bk-error').classList.remove('hidden');
+          return;
+        }
+        // Also update status if changed
+        if (status !== 'CONFIRMED') {
+          await postApi('updateBooking', { bookingId: id, updates: { Status: status } });
+        }
+      }
+
+      closeModal('booking');
+      toast('Cập nhật thành công!', 'success');
+      loadBookings();
+    }
+
+    async function cancelBookingConfirm(id) {
+      if (!confirm('Bạn có chắc muốn hủy đặt chỗ này? Ghế sẽ được giải phóng.')) return;
+      const result = await postApi('cancelBooking', { bookingId: id });
+      if (result.success) { toast('Đã hủy đặt chỗ.', 'success'); loadBookings(); }
+      else { toast(result.error || 'Lỗi hủy đặt chỗ.', 'error'); }
+    }
+
+    // ======================
+    //  SCHEDULES
+    // ======================
+    async function loadSchedulesAdmin() {
+      const tbody = document.getElementById('schedules-tbody');
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-12 text-gray-600 animate-pulse">Đang tải...</td></tr>';
+
+      const date = document.getElementById('filter-sc-date').value;
+      const search = document.getElementById('filter-sc-search').value.trim();
+
+      const result = await getApi('getAdminSchedules', {
+        date: date || null,
+        search: search || null,
+        token: adminToken,
+      });
+
+      if (!result.success) { tbody.innerHTML = '<tr><td colspan="8" class="text-center py-12 text-red-500">Lỗi tải dữ liệu.</td></tr>'; return; }
+
+      const schedules = result.schedules || [];
+      if (!schedules.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-12 text-gray-600">Không có chuyến xe nào.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = schedules.map(s => {
+        const stCls = s.Status === 'ACTIVE' ? 'badge-confirmed' : 'badge-cancelled';
+        const stTxt = s.Status === 'ACTIVE' ? 'Hoạt động' : 'Đã hủy';
+        return `
+          <tr class="fade-in">
+            <td><span class="font-mono text-xs text-gray-400">${escHtml(s.ID)}</span></td>
+            <td><span class="text-white">${escHtml(s.RouteName)}</span></td>
+            <td>
+              <div class="text-xs text-white">${escHtml(s.DepartureDate)}</div>
+              <div class="text-xs text-[#fbbf24]">${escHtml(s.DepartureTime)}</div>
+            </td>
+            <td><span class="font-mono text-xs text-gray-300">${escHtml(s.PlateNumber)}</span></td>
+            <td><div class="text-xs text-gray-400">${escHtml(s.DriverName)}</div><div class="text-xs text-gray-600">${escHtml(s.DriverPhone)}</div></td>
+            <td><span class="text-[#4ade80] font-semibold">${formatCurrency(s.Price)}</span></td>
+            <td><span class="badge ${stCls}">${stTxt}</span></td>
+            <td>
+              <div class="flex gap-1 flex-wrap">
+                <button onclick="openScheduleModal('${s.ID}')" class="btn btn-ghost text-xs py-1 px-2">Sửa</button>
+                ${s.Status === 'ACTIVE' ? `<button onclick="cancelScheduleConfirm('${s.ID}')" class="btn btn-danger text-xs py-1 px-2">Hủy</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function openScheduleModal(id = null) {
+      closeModal('schedule');
+      document.getElementById('modal-sc-title').textContent = id ? 'Sửa Chuyến xe' : 'Thêm Chuyến xe';
+      document.getElementById('edit-sc-error').classList.add('hidden');
+
+      if (id) {
+        // Load existing data
+        const result = await getApi('getAdminSchedules', { token: adminToken });
+        const sc = (result.schedules || []).find(s => s.ID === id);
+        if (sc) {
+          document.getElementById('edit-sc-id').value = sc.ID;
+          document.getElementById('edit-sc-date').value = sc.DepartureDate;
+          document.getElementById('edit-sc-time').value = sc.DepartureTime;
+          document.getElementById('edit-sc-route').value = sc.RouteName;
+          document.getElementById('edit-sc-plate').value = sc.PlateNumber;
+          document.getElementById('edit-sc-price').value = sc.Price;
+          document.getElementById('edit-sc-driver').value = sc.DriverName || '';
+          document.getElementById('edit-sc-driverphone').value = sc.DriverPhone || '';
+          document.getElementById('edit-sc-status').value = sc.Status;
+        }
+      } else {
+        // Clear form
+        ['edit-sc-id','edit-sc-date','edit-sc-time','edit-sc-route','edit-sc-plate',
+         'edit-sc-price','edit-sc-driver','edit-sc-driverphone'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('edit-sc-status').value = 'ACTIVE';
+        // Default date = today
+        document.getElementById('edit-sc-date').value = new Date().toISOString().split('T')[0];
+      }
+
+      openModal('schedule');
+    }
+
+    async function saveSchedule() {
+      const id = document.getElementById('edit-sc-id').value;
+      const data = {
+        departureDate: document.getElementById('edit-sc-date').value,
+        departureTime: document.getElementById('edit-sc-time').value,
+        routeName: document.getElementById('edit-sc-route').value,
+        plateNumber: document.getElementById('edit-sc-plate').value,
+        price: document.getElementById('edit-sc-price').value,
+        driverName: document.getElementById('edit-sc-driver').value,
+        driverPhone: document.getElementById('edit-sc-driverphone').value,
+        status: document.getElementById('edit-sc-status').value,
+      };
+
+      if (!data.departureDate || !data.departureTime || !data.routeName || !data.plateNumber || !data.price) {
+        document.getElementById('edit-sc-error').textContent = 'Vui lòng điền đầy đủ các trường bắt buộc.';
+        document.getElementById('edit-sc-error').classList.remove('hidden');
+        return;
+      }
+
+      const action = id ? 'updateSchedule' : 'createSchedule';
+      const payload = id ? { scheduleId: id, updates: data } : data;
+      const result = await postApi(action, payload);
+
+      if (!result.success) {
+        document.getElementById('edit-sc-error').textContent = result.errors ? result.errors.join(', ') : (result.error || 'Lỗi lưu.');
+        document.getElementById('edit-sc-error').classList.remove('hidden');
+        return;
+      }
+
+      closeModal('schedule');
+      toast(id ? 'Cập nhật thành công!' : 'Tạo chuyến mới thành công!', 'success');
+      loadSchedulesAdmin();
+    }
+
+    async function cancelScheduleConfirm(id) {
+      if (!confirm('Hủy chuyến xe này sẽ đồng thời hủy tất cả đặt chỗ liên quan. Tiếp tục?')) return;
+      const result = await postApi('cancelSchedule', { scheduleId: id });
+      if (result.success) {
+        toast(result.message || 'Đã hủy chuyến.', 'success');
+        loadSchedulesAdmin();
+        loadStats();
+      } else {
+        toast(result.error || 'Lỗi hủy chuyến.', 'error');
+      }
+    }
+
+    // ======================
+    //  STATS
+    // ======================
+    async function loadStats() {
+      const result = await getApi('getAdminStats', { token: adminToken });
+      if (!result.success) return;
+      const s = result.stats;
+      document.getElementById('stat-total').textContent = s.totalBookings;
+      document.getElementById('stat-confirmed').textContent = s.confirmed;
+      document.getElementById('stat-cancelled').textContent = s.cancelled;
+      document.getElementById('stat-completed').textContent = s.completed;
+      document.getElementById('stat-schedules').textContent = s.totalSchedules;
+      document.getElementById('stat-revenue').textContent = formatCurrency(s.totalRevenue);
+    }
+
+    // ======================
+    //  MODALS
+    // ======================
+    function openModal(name) {
+      document.getElementById('modal-' + name).classList.remove('hidden');
+      document.getElementById('modal-' + name).classList.add('flex');
+    }
+    function closeModal(name) {
+      document.getElementById('modal-' + name).classList.add('hidden');
+      document.getElementById('modal-' + name).classList.remove('flex');
+    }
+    // Close on outside click
+    document.querySelectorAll('.modal-overlay').forEach(el => {
+      el.addEventListener('click', (e) => { if (e.target === el) el.classList.add('hidden'); });
+    });
+
+    // ======================
+    //  TOAST
+    // ======================
+    function toast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'toast ' + type + ' fade-in';
+      el.classList.remove('hidden');
+      setTimeout(() => { el.classList.add('hidden'); }, 3000);
+    }
+
+    // ======================
+    //  HELPERS
+    // ======================
+    function escHtml(str) {
+      if (str == null) return '';
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+    function formatCurrency(amount) {
+      return Number(amount || 0).toLocaleString('vi-VN') + ' ₫';
+    }
+  </script>
+</body>
+</html>
